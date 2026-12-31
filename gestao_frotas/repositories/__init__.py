@@ -1,0 +1,1 @@
+"""Persistência SQLite das entidades."""
