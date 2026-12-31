@@ -2,17 +2,17 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from gestao_frotas.domain.enums import FuelType
+from gestao_frotas.domain.enums import TipoCombustivel
 
 
 @dataclass
 class Abastecimento:
-    vehicle_plate: str
-    driver_cpf: str
-    occurred_at: datetime
-    fuel_type: FuelType
-    liters: float
-    total_value: Decimal
-    odometer_km: float
-    tank_full: bool
+    placa_veiculo: str
+    cpf_motorista: str
+    data_hora_abastecimento: datetime
+    tipo_combustivel: TipoCombustivel
+    litros: float
+    valor_total: Decimal
+    odometro_km: float
+    tanque_cheio: bool
     id: int | None = None

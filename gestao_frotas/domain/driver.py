@@ -2,40 +2,39 @@ from dataclasses import dataclass
 from datetime import date
 
 from gestao_frotas.domain.enums import (
-    CATEGORY_PERMISSIONS,
-    DriverCategory,
-    DriverStatus,
+    PERMISSOES_CATEGORIA,
+    CategoriaMotorista,
+    StatusMotorista,
 )
 
 
 @dataclass
 class Motorista:
-    name: str
+    nome: str
     cpf: str
-    phone: str
-    status: DriverStatus
-    license_number: str
-    license_category: DriverCategory
-    license_expiration: date
-    toxicology_expiration: date | None = None
+    telefone: str
+    status: StatusMotorista
+    numero_cnh: str
+    categoria_cnh: CategoriaMotorista
+    validade_cnh: date
+    validade_toxicologico: date | None = None
 
     def cnh_valida(self, hoje: date | None = None) -> bool:
         data_atual = hoje if hoje is not None else date.today()
-        return self.license_expiration >= data_atual
+        return self.validade_cnh >= data_atual
 
     def dias_para_vencer_cnh(self, hoje: date | None = None) -> int:
         data_atual = hoje if hoje is not None else date.today()
-        return (self.license_expiration - data_atual).days
+        return (self.validade_cnh - data_atual).days
 
     def pode_dirigir(
         self,
-        categoria_exigida: DriverCategory,
+        categoria_exigida: CategoriaMotorista,
         hoje: date | None = None,
     ) -> bool:
         return (
-            self.status is DriverStatus.ACTIVE
+            self.status is StatusMotorista.ATIVO
             and self.cnh_valida(hoje)
             and categoria_exigida
-            in CATEGORY_PERMISSIONS[self.license_category]
+            in PERMISSOES_CATEGORIA[self.categoria_cnh]
         )
-

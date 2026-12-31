@@ -1,29 +1,29 @@
 from enum import Enum
 
 
-class FuelType(str, Enum):
-    GASOLINE = "gasolina"
-    ETHANOL = "etanol"
+class TipoCombustivel(str, Enum):
+    GASOLINA = "gasolina"
+    ETANOL = "etanol"
     DIESEL = "diesel"
-    ELECTRIC = "eletrico"
+    ELETRICO = "eletrico"
     FLEX = "flex"
 
 
-class VehicleStatus(str, Enum):
-    AVAILABLE = "disponivel"
-    IN_ROUTE = "em_rota"
-    IN_MAINTENANCE = "em_manutencao"
-    INACTIVE = "inativo"
+class StatusVeiculo(str, Enum):
+    DISPONIVEL = "disponivel"
+    EM_ROTA = "em_rota"
+    EM_MANUTENCAO = "em_manutencao"
+    INATIVO = "inativo"
 
 
-class DriverStatus(str, Enum):
-    ACTIVE = "ativo"
-    VACATION = "ferias"
-    LEAVE = "afastado"
-    TERMINATED = "desligado"
+class StatusMotorista(str, Enum):
+    ATIVO = "ativo"
+    FERIAS = "ferias"
+    AFASTADO = "afastado"
+    DESLIGADO = "desligado"
 
 
-class DriverCategory(str, Enum):
+class CategoriaMotorista(str, Enum):
     A = "A"
     B = "B"
     C = "C"
@@ -31,12 +31,12 @@ class DriverCategory(str, Enum):
     E = "E"
 
 
-CATEGORY_PERMISSIONS: dict[DriverCategory, frozenset[DriverCategory]] = {
-    DriverCategory.A: frozenset({DriverCategory.A}),
-    DriverCategory.B: frozenset({DriverCategory.B}),
-    DriverCategory.C: frozenset({DriverCategory.B, DriverCategory.C}),
-    DriverCategory.D: frozenset(
-        {DriverCategory.B, DriverCategory.C, DriverCategory.D}
+PERMISSOES_CATEGORIA: dict[CategoriaMotorista, frozenset[CategoriaMotorista]] = {
+    CategoriaMotorista.A: frozenset({CategoriaMotorista.A}),
+    CategoriaMotorista.B: frozenset({CategoriaMotorista.B}),
+    CategoriaMotorista.C: frozenset({CategoriaMotorista.B, CategoriaMotorista.C}),
+    CategoriaMotorista.D: frozenset(
+        {CategoriaMotorista.B, CategoriaMotorista.C, CategoriaMotorista.D}
     ),
-    DriverCategory.E: frozenset(DriverCategory),
+    CategoriaMotorista.E: frozenset(CategoriaMotorista),
 }

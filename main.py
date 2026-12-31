@@ -7,157 +7,157 @@ from gestao_frotas.database.connection import conectar
 from gestao_frotas.database.schema import criar_tabelas
 from gestao_frotas.domain.driver import Motorista
 from gestao_frotas.domain.enums import (
-    DriverCategory,
-    DriverStatus,
-    FuelType,
-    VehicleStatus,
+    CategoriaMotorista,
+    StatusMotorista,
+    StatusVeiculo,
+    TipoCombustivel,
 )
 from gestao_frotas.domain.fueling import Abastecimento
 from gestao_frotas.domain.movement import Movimentacao
 from gestao_frotas.domain.vehicle import Veiculo
-from gestao_frotas.repositories.fleet_repository import FleetRepository
-from gestao_frotas.services.alert_service import AlertService
-from gestao_frotas.services.consumption_service import ConsumptionService
-from gestao_frotas.services.fleet_service import FleetService
+from gestao_frotas.repositories.fleet_repository import RepositorioFrota
+from gestao_frotas.services.alert_service import ServicoAlertas
+from gestao_frotas.services.consumption_service import ServicoConsumo
+from gestao_frotas.services.fleet_service import ServicoFrota
 
 
 def main() -> None:
-    database_path = Path(__file__).parent / "gestao_frotas" / "database" / "frota.db"
-    connection = conectar(database_path)
-    criar_tabelas(connection)
-    repository = FleetRepository(connection)
-    fleet = FleetService(repository)
-    consumption = ConsumptionService(repository)
-    alerts = AlertService(repository)
+    caminho_banco = Path(__file__).parent / "gestao_frotas" / "database" / "frota.db"
+    conexao = conectar(caminho_banco)
+    criar_tabelas(conexao)
+    repositorio = RepositorioFrota(conexao)
+    frota = ServicoFrota(repositorio)
+    consumo = ServicoConsumo(repositorio)
+    alertas = ServicoAlertas(repositorio)
 
-    run_tag = uuid4().hex[:8].upper()
-    plate = f"DEMO-{run_tag}"
-    driver_one_cpf = f"TEST-CPF-{run_tag}-1"
-    driver_two_cpf = f"TEST-CPF-{run_tag}-2"
-    today = date.today()
-    now = datetime.now().replace(microsecond=0)
-    start = now - timedelta(days=3)
+    tag_execucao = uuid4().hex[:8].upper()
+    placa = f"DEMO-{tag_execucao}"
+    cpf_motorista_um = f"TEST-CPF-{tag_execucao}-1"
+    cpf_motorista_dois = f"TEST-CPF-{tag_execucao}-2"
+    hoje = date.today()
+    agora = datetime.now().replace(microsecond=0)
+    inicio = agora - timedelta(days=3)
 
-    repository.add_vehicle(
+    repositorio.adicionar_veiculo(
         Veiculo(
-            plate=plate,
-            make_model="Caminhão fictício",
-            year=2024,
-            fuel_type=FuelType.DIESEL,
-            tank_capacity_liters=200.0,
-            current_odometer_km=1000.0,
-            status=VehicleStatus.AVAILABLE,
-            acquisition_date=today - timedelta(days=300),
-            acquisition_value=Decimal("250000.00"),
+            placa=placa,
+            marca_modelo="Caminhão fictício",
+            ano=2024,
+            tipo_combustivel=TipoCombustivel.DIESEL,
+            capacidade_tanque_litros=200.0,
+            odometro_atual_km=1000.0,
+            status=StatusVeiculo.DISPONIVEL,
+            data_aquisicao=hoje - timedelta(days=300),
+            valor_aquisicao=Decimal("250000.00"),
         )
     )
-    for cpf, name, license_suffix, tox_days in (
-        (driver_one_cpf, "Motorista Fictício 1", "A", 48),
-        (driver_two_cpf, "Motorista Fictício 2", "B", 90),
+    for cpf, nome, sufixo_cnh, dias_toxicologico in (
+        (cpf_motorista_um, "Motorista Fictício 1", "A", 48),
+        (cpf_motorista_dois, "Motorista Fictício 2", "B", 90),
     ):
-        repository.add_driver(
+        repositorio.adicionar_motorista(
             Motorista(
-                name=name,
+                nome=nome,
                 cpf=cpf,
-                phone="0000000000",
-                status=DriverStatus.ACTIVE,
-                license_number=f"TEST-CNH-{run_tag}-{license_suffix}",
-                license_category=DriverCategory.E,
-                license_expiration=today + timedelta(days=22 if license_suffix == "A" else 120),
-                toxicology_expiration=today + timedelta(days=tox_days),
+                telefone="0000000000",
+                status=StatusMotorista.ATIVO,
+                numero_cnh=f"TEST-CNH-{tag_execucao}-{sufixo_cnh}",
+                categoria_cnh=CategoriaMotorista.E,
+                validade_cnh=hoje + timedelta(days=22 if sufixo_cnh == "A" else 120),
+                validade_toxicologico=hoje + timedelta(days=dias_toxicologico),
             )
         )
 
-    fleet.record_fueling(
+    frota.registrar_abastecimento(
         Abastecimento(
-            vehicle_plate=plate,
-            driver_cpf=driver_one_cpf,
-            occurred_at=start,
-            fuel_type=FuelType.DIESEL,
-            liters=50.0,
-            total_value=Decimal("300.00"),
-            odometer_km=1000.0,
-            tank_full=True,
+            placa_veiculo=placa,
+            cpf_motorista=cpf_motorista_um,
+            data_hora_abastecimento=inicio,
+            tipo_combustivel=TipoCombustivel.DIESEL,
+            litros=50.0,
+            valor_total=Decimal("300.00"),
+            odometro_km=1000.0,
+            tanque_cheio=True,
         )
     )
 
-    first_departure = fleet.start_movement(
+    primeira_saida = frota.iniciar_movimentacao(
         Movimentacao(
-            vehicle_plate=plate,
-            driver_cpf=driver_one_cpf,
-            departed_at=start + timedelta(hours=1),
-            departure_odometer_km=1000.0,
-            destination="Destino fictício A",
+            placa_veiculo=placa,
+            cpf_motorista=cpf_motorista_um,
+            data_hora_saida=inicio + timedelta(hours=1),
+            odometro_saida_km=1000.0,
+            destino="Destino fictício A",
         )
     )
-    fleet.finish_movement(
-        first_departure.id or 0,
-        start + timedelta(hours=4),
+    frota.encerrar_movimentacao(
+        primeira_saida.id or 0,
+        inicio + timedelta(hours=4),
         1100.0,
     )
-    fleet.record_fueling(
+    frota.registrar_abastecimento(
         Abastecimento(
-            vehicle_plate=plate,
-            driver_cpf=driver_one_cpf,
-            occurred_at=start + timedelta(hours=5),
-            fuel_type=FuelType.DIESEL,
-            liters=20.0,
-            total_value=Decimal("120.00"),
-            odometer_km=1100.0,
-            tank_full=False,
+            placa_veiculo=placa,
+            cpf_motorista=cpf_motorista_um,
+            data_hora_abastecimento=inicio + timedelta(hours=5),
+            tipo_combustivel=TipoCombustivel.DIESEL,
+            litros=20.0,
+            valor_total=Decimal("120.00"),
+            odometro_km=1100.0,
+            tanque_cheio=False,
         )
     )
 
-    second_departure = fleet.start_movement(
+    segunda_saida = frota.iniciar_movimentacao(
         Movimentacao(
-            vehicle_plate=plate,
-            driver_cpf=driver_two_cpf,
-            departed_at=start + timedelta(days=1),
-            departure_odometer_km=1100.0,
-            destination="Destino fictício B",
+            placa_veiculo=placa,
+            cpf_motorista=cpf_motorista_dois,
+            data_hora_saida=inicio + timedelta(days=1),
+            odometro_saida_km=1100.0,
+            destino="Destino fictício B",
         )
     )
-    fleet.finish_movement(
-        second_departure.id or 0,
-        start + timedelta(days=1, hours=3),
+    frota.encerrar_movimentacao(
+        segunda_saida.id or 0,
+        inicio + timedelta(days=1, hours=3),
         1300.0,
     )
-    fleet.record_fueling(
+    frota.registrar_abastecimento(
         Abastecimento(
-            vehicle_plate=plate,
-            driver_cpf=driver_two_cpf,
-            occurred_at=start + timedelta(days=1, hours=4),
-            fuel_type=FuelType.DIESEL,
-            liters=30.0,
-            total_value=Decimal("180.00"),
-            odometer_km=1300.0,
-            tank_full=True,
+            placa_veiculo=placa,
+            cpf_motorista=cpf_motorista_dois,
+            data_hora_abastecimento=inicio + timedelta(days=1, hours=4),
+            tipo_combustivel=TipoCombustivel.DIESEL,
+            litros=30.0,
+            valor_total=Decimal("180.00"),
+            odometro_km=1300.0,
+            tanque_cheio=True,
         )
     )
 
-    interval = consumption.latest_interval(plate)
-    if interval is None:
+    intervalo = consumo.ultimo_intervalo(placa)
+    if intervalo is None:
         print("Ainda não há dois abastecimentos de tanque cheio.")
     else:
-        print(f"Consumo do veículo {plate}: {interval.kilometers_per_liter:.2f} km/L")
+        print(f"Consumo do veículo {placa}: {intervalo.km_por_litro:.2f} km/L")
 
     print("Consumo rateado por motorista (distância e litros atribuídos):")
-    for result in consumption.consumption_by_driver(plate):
+    for resultado in consumo.consumo_por_motorista(placa):
         print(
-            f"- {result.driver_cpf}: {result.distance_km:.1f} km, "
-            f"{result.allocated_liters:.2f} L, "
-            f"{result.kilometers_per_liter:.2f} km/L"
+            f"- {resultado.cpf_motorista}: {resultado.distancia_km:.1f} km, "
+            f"{resultado.litros_rateados:.2f} L, "
+            f"{resultado.km_por_litro:.2f} km/L"
         )
 
     print("Alertas de documentos:")
-    for alert in alerts.expiring_documents(today):
-        if alert.driver_cpf not in {driver_one_cpf, driver_two_cpf}:
+    for alerta in alertas.documentos_a_vencer(hoje):
+        if alerta.cpf_motorista not in {cpf_motorista_um, cpf_motorista_dois}:
             continue
         print(
-            f"- {alert.driver_name}: {alert.document} vence em "
-            f"{alert.days_remaining} dia(s) ({alert.expiration_date.isoformat()})"
+            f"- {alerta.nome_motorista}: {alerta.documento} vence em "
+            f"{alerta.dias_restantes} dia(s) ({alerta.data_validade.isoformat()})"
         )
-    connection.close()
+    conexao.close()
 
 
 if __name__ == "__main__":

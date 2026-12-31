@@ -1,64 +1,64 @@
 from dataclasses import dataclass
 from datetime import date
 
-from gestao_frotas.repositories.fleet_repository import FleetRepository
+from gestao_frotas.repositories.fleet_repository import RepositorioFrota
 
 
 @dataclass(frozen=True)
-class DriverAlert:
-    driver_cpf: str
-    driver_name: str
-    document: str
-    expiration_date: date
-    days_remaining: int
-    window_days: int
+class AlertaMotorista:
+    cpf_motorista: str
+    nome_motorista: str
+    documento: str
+    data_validade: date
+    dias_restantes: int
+    janela_dias: int
 
 
-class AlertService:
+class ServicoAlertas:
     """Lista vencimentos próximos sem misturar alertas com persistência."""
 
-    def __init__(self, repository: FleetRepository) -> None:
-        self.repository = repository
+    def __init__(self, repositorio: RepositorioFrota) -> None:
+        self.repositorio = repositorio
 
-    def expiring_documents(
+    def documentos_a_vencer(
         self,
         hoje: date | None = None,
-    ) -> list[DriverAlert]:
+    ) -> list[AlertaMotorista]:
         data_atual = hoje if hoje is not None else date.today()
-        alerts: list[DriverAlert] = []
-        for driver in self.repository.list_drivers():
-            license_days = (driver.license_expiration - data_atual).days
-            if license_days <= 60:
-                alerts.append(
-                    DriverAlert(
-                        driver_cpf=driver.cpf,
-                        driver_name=driver.name,
-                        document="CNH",
-                        expiration_date=driver.license_expiration,
-                        days_remaining=license_days,
-                        window_days=30 if license_days <= 30 else 60,
+        alertas: list[AlertaMotorista] = []
+        for motorista in self.repositorio.listar_motoristas():
+            dias_cnh = (motorista.validade_cnh - data_atual).days
+            if dias_cnh <= 60:
+                alertas.append(
+                    AlertaMotorista(
+                        cpf_motorista=motorista.cpf,
+                        nome_motorista=motorista.nome,
+                        documento="CNH",
+                        data_validade=motorista.validade_cnh,
+                        dias_restantes=dias_cnh,
+                        janela_dias=30 if dias_cnh <= 30 else 60,
                     )
                 )
-            if driver.toxicology_expiration is not None:
-                toxicology_days = (
-                    driver.toxicology_expiration - data_atual
+            if motorista.validade_toxicologico is not None:
+                dias_toxicologico = (
+                    motorista.validade_toxicologico - data_atual
                 ).days
-                if toxicology_days <= 60:
-                    alerts.append(
-                        DriverAlert(
-                            driver_cpf=driver.cpf,
-                            driver_name=driver.name,
-                            document="Exame toxicológico",
-                            expiration_date=driver.toxicology_expiration,
-                            days_remaining=toxicology_days,
-                            window_days=60,
+                if dias_toxicologico <= 60:
+                    alertas.append(
+                        AlertaMotorista(
+                            cpf_motorista=motorista.cpf,
+                            nome_motorista=motorista.nome,
+                            documento="Exame toxicológico",
+                            data_validade=motorista.validade_toxicologico,
+                            dias_restantes=dias_toxicologico,
+                            janela_dias=60,
                         )
                     )
         return sorted(
-            alerts,
-            key=lambda alert: (
-                alert.days_remaining,
-                alert.expiration_date,
-                alert.document,
+            alertas,
+            key=lambda alerta: (
+                alerta.dias_restantes,
+                alerta.data_validade,
+                alerta.documento,
             ),
         )

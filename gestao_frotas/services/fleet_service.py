@@ -1,79 +1,79 @@
 from datetime import datetime
 from decimal import Decimal
 
-from gestao_frotas.domain.enums import DriverCategory, FuelType, VehicleStatus
+from gestao_frotas.domain.enums import CategoriaMotorista, StatusVeiculo, TipoCombustivel
 from gestao_frotas.domain.fueling import Abastecimento
 from gestao_frotas.domain.movement import Movimentacao
-from gestao_frotas.repositories.fleet_repository import FleetRepository
+from gestao_frotas.repositories.fleet_repository import RepositorioFrota
 
 
-class FleetService:
+class ServicoFrota:
     """Valida regras de movimentação e abastecimento antes de persistir."""
 
-    def __init__(self, repository: FleetRepository) -> None:
-        self.repository = repository
+    def __init__(self, repositorio: RepositorioFrota) -> None:
+        self.repositorio = repositorio
 
-    def start_movement(
+    def iniciar_movimentacao(
         self,
-        movement: Movimentacao,
-        categoria_exigida: DriverCategory = DriverCategory.B,
+        movimentacao: Movimentacao,
+        categoria_exigida: CategoriaMotorista = CategoriaMotorista.B,
     ) -> Movimentacao:
-        vehicle = self.repository.get_vehicle(movement.vehicle_plate)
-        if vehicle is None:
-            raise ValueError(f"Veículo não encontrado: {movement.vehicle_plate}")
-        if vehicle.status is not VehicleStatus.AVAILABLE:
+        veiculo = self.repositorio.buscar_veiculo(movimentacao.placa_veiculo)
+        if veiculo is None:
+            raise ValueError(f"Veículo não encontrado: {movimentacao.placa_veiculo}")
+        if veiculo.status is not StatusVeiculo.DISPONIVEL:
             raise ValueError(
                 "Veículo indisponível: precisa estar disponível para sair."
             )
-        if movement.departure_odometer_km < vehicle.current_odometer_km:
+        if movimentacao.odometro_saida_km < veiculo.odometro_atual_km:
             raise ValueError("Odômetro de saída menor que o último registro.")
 
-        driver = self.repository.get_driver(movement.driver_cpf)
-        if driver is None:
-            raise ValueError(f"Motorista não encontrado: {movement.driver_cpf}")
-        if not driver.pode_dirigir(categoria_exigida, movement.departed_at.date()):
+        motorista = self.repositorio.buscar_motorista(movimentacao.cpf_motorista)
+        if motorista is None:
+            raise ValueError(f"Motorista não encontrado: {movimentacao.cpf_motorista}")
+        if not motorista.pode_dirigir(categoria_exigida, movimentacao.data_hora_saida.date()):
             raise ValueError(
                 "Motorista não pode ser escalado: CNH vencida, status inativo "
                 "ou categoria incompatível."
             )
-        if movement.returned_at is not None or movement.return_odometer_km is not None:
+        if movimentacao.data_hora_retorno is not None or movimentacao.odometro_retorno_km is not None:
             raise ValueError("Uma nova movimentação não pode ter dados de retorno.")
-        return self.repository.save_departure(movement)
+        return self.repositorio.registrar_saida(movimentacao)
 
-    def finish_movement(
+    def encerrar_movimentacao(
         self,
-        movement_id: int,
-        returned_at: datetime,
-        return_odometer_km: float,
+        id_movimentacao: int,
+        data_hora_retorno: datetime,
+        odometro_retorno_km: float,
     ) -> Movimentacao:
-        movement = self.repository.get_movement(movement_id)
-        if movement is None:
-            raise ValueError(f"Movimentação não encontrada: {movement_id}")
-        if movement.returned_at is not None:
+        movimentacao = self.repositorio.buscar_movimentacao(id_movimentacao)
+        if movimentacao is None:
+            raise ValueError(f"Movimentação não encontrada: {id_movimentacao}")
+        if movimentacao.data_hora_retorno is not None:
             raise ValueError("Movimentação já encerrada.")
-        if returned_at < movement.departed_at:
+        if data_hora_retorno < movimentacao.data_hora_saida:
             raise ValueError("A data/hora de retorno não pode anteceder a saída.")
-        vehicle = self.repository.get_vehicle(movement.vehicle_plate)
-        if vehicle is None:
-            raise ValueError(f"Veículo não encontrado: {movement.vehicle_plate}")
-        if return_odometer_km < vehicle.current_odometer_km:
+        veiculo = self.repositorio.buscar_veiculo(movimentacao.placa_veiculo)
+        if veiculo is None:
+            raise ValueError(f"Veículo não encontrado: {movimentacao.placa_veiculo}")
+        if odometro_retorno_km < veiculo.odometro_atual_km:
             raise ValueError("Odômetro de retorno menor que o último registro.")
-        return self.repository.finish_movement(
-            movement_id, returned_at, return_odometer_km
+        return self.repositorio.encerrar_movimentacao(
+            id_movimentacao, data_hora_retorno, odometro_retorno_km
         )
 
-    def record_fueling(self, fueling: Abastecimento) -> Abastecimento:
-        vehicle = self.repository.get_vehicle(fueling.vehicle_plate)
-        if vehicle is None:
-            raise ValueError(f"Veículo não encontrado: {fueling.vehicle_plate}")
-        if self.repository.get_driver(fueling.driver_cpf) is None:
-            raise ValueError(f"Motorista não encontrado: {fueling.driver_cpf}")
-        if fueling.odometer_km < vehicle.current_odometer_km:
+    def registrar_abastecimento(self, abastecimento: Abastecimento) -> Abastecimento:
+        veiculo = self.repositorio.buscar_veiculo(abastecimento.placa_veiculo)
+        if veiculo is None:
+            raise ValueError(f"Veículo não encontrado: {abastecimento.placa_veiculo}")
+        if self.repositorio.buscar_motorista(abastecimento.cpf_motorista) is None:
+            raise ValueError(f"Motorista não encontrado: {abastecimento.cpf_motorista}")
+        if abastecimento.odometro_km < veiculo.odometro_atual_km:
             raise ValueError("Odômetro do abastecimento menor que o último registro.")
-        if fueling.liters <= 0:
+        if abastecimento.litros <= 0:
             raise ValueError("A quantidade abastecida deve ser maior que zero.")
-        if fueling.total_value < Decimal("0"):
+        if abastecimento.valor_total < Decimal("0"):
             raise ValueError("O valor total não pode ser negativo.")
-        if fueling.fuel_type is not vehicle.fuel_type and vehicle.fuel_type is not FuelType.FLEX:
+        if abastecimento.tipo_combustivel is not veiculo.tipo_combustivel and veiculo.tipo_combustivel is not TipoCombustivel.FLEX:
             raise ValueError("Combustível incompatível com o veículo.")
-        return self.repository.add_fueling(fueling)
+        return self.repositorio.adicionar_abastecimento(abastecimento)

@@ -2,89 +2,89 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from gestao_frotas.domain.fueling import Abastecimento
-from gestao_frotas.repositories.fleet_repository import FleetRepository
+from gestao_frotas.repositories.fleet_repository import RepositorioFrota
 
 
 @dataclass(frozen=True)
-class ConsumptionInterval:
-    start_odometer_km: float
-    end_odometer_km: float
-    start_at: datetime
-    end_at: datetime
-    liters: float
-    kilometers_per_liter: float
+class IntervaloConsumo:
+    odometro_inicial_km: float
+    odometro_final_km: float
+    inicio_em: datetime
+    fim_em: datetime
+    litros: float
+    km_por_litro: float
 
 
 @dataclass(frozen=True)
-class DriverConsumption:
-    driver_cpf: str
-    distance_km: float
-    allocated_liters: float
-    kilometers_per_liter: float
+class ConsumoMotorista:
+    cpf_motorista: str
+    distancia_km: float
+    litros_rateados: float
+    km_por_litro: float
 
 
-class ConsumptionService:
+class ServicoConsumo:
     """Calcula consumo entre abastecimentos completos e rateia por distância."""
 
-    def __init__(self, repository: FleetRepository) -> None:
-        self.repository = repository
+    def __init__(self, repositorio: RepositorioFrota) -> None:
+        self.repositorio = repositorio
 
-    def latest_interval(self, plate: str) -> ConsumptionInterval | None:
-        fuelings = self.repository.list_fuelings(plate)
-        previous_full: Abastecimento | None = None
-        liters_since_full = 0.0
-        latest: ConsumptionInterval | None = None
+    def ultimo_intervalo(self, placa: str) -> IntervaloConsumo | None:
+        abastecimentos = self.repositorio.listar_abastecimentos(placa)
+        ultimo_tanque_cheio: Abastecimento | None = None
+        litros_desde_cheio = 0.0
+        ultimo: IntervaloConsumo | None = None
 
-        for fueling in fuelings:
-            liters_since_full += fueling.liters
-            if not fueling.tank_full:
+        for abastecimento in abastecimentos:
+            litros_desde_cheio += abastecimento.litros
+            if not abastecimento.tanque_cheio:
                 continue
-            if previous_full is not None:
-                distance = fueling.odometer_km - previous_full.odometer_km
-                if distance > 0 and liters_since_full > 0:
-                    latest = ConsumptionInterval(
-                        start_odometer_km=previous_full.odometer_km,
-                        end_odometer_km=fueling.odometer_km,
-                        start_at=previous_full.occurred_at,
-                        end_at=fueling.occurred_at,
-                        liters=liters_since_full,
-                        kilometers_per_liter=distance / liters_since_full,
+            if ultimo_tanque_cheio is not None:
+                distancia = abastecimento.odometro_km - ultimo_tanque_cheio.odometro_km
+                if distancia > 0 and litros_desde_cheio > 0:
+                    ultimo = IntervaloConsumo(
+                        odometro_inicial_km=ultimo_tanque_cheio.odometro_km,
+                        odometro_final_km=abastecimento.odometro_km,
+                        inicio_em=ultimo_tanque_cheio.data_hora_abastecimento,
+                        fim_em=abastecimento.data_hora_abastecimento,
+                        litros=litros_desde_cheio,
+                        km_por_litro=distancia / litros_desde_cheio,
                     )
-            previous_full = fueling
-            liters_since_full = 0.0
-        return latest
+            ultimo_tanque_cheio = abastecimento
+            litros_desde_cheio = 0.0
+        return ultimo
 
-    def consumption_by_driver(self, plate: str) -> list[DriverConsumption]:
-        interval = self.latest_interval(plate)
-        if interval is None:
+    def consumo_por_motorista(self, placa: str) -> list[ConsumoMotorista]:
+        intervalo = self.ultimo_intervalo(placa)
+        if intervalo is None:
             return []
 
-        distances: dict[str, float] = {}
-        for movement in self.repository.list_movements(plate):
+        distancias: dict[str, float] = {}
+        for movimentacao in self.repositorio.listar_movimentacoes(placa):
             if (
-                movement.returned_at is None
-                or movement.return_odometer_km is None
-                or movement.departed_at < interval.start_at
-                or movement.returned_at > interval.end_at
+                movimentacao.data_hora_retorno is None
+                or movimentacao.odometro_retorno_km is None
+                or movimentacao.data_hora_saida < intervalo.inicio_em
+                or movimentacao.data_hora_retorno > intervalo.fim_em
             ):
                 continue
-            distance = movement.return_odometer_km - movement.departure_odometer_km
-            distances[movement.driver_cpf] = (
-                distances.get(movement.driver_cpf, 0.0) + distance
+            distancia = movimentacao.odometro_retorno_km - movimentacao.odometro_saida_km
+            distancias[movimentacao.cpf_motorista] = (
+                distancias.get(movimentacao.cpf_motorista, 0.0) + distancia
             )
 
-        total_distance = sum(distances.values())
-        if total_distance <= 0:
+        distancia_total = sum(distancias.values())
+        if distancia_total <= 0:
             return []
 
         return [
-            DriverConsumption(
-                driver_cpf=cpf,
-                distance_km=distance,
-                allocated_liters=interval.liters * distance / total_distance,
-                kilometers_per_liter=(
-                    distance / (interval.liters * distance / total_distance)
+            ConsumoMotorista(
+                cpf_motorista=cpf,
+                distancia_km=distancia,
+                litros_rateados=intervalo.litros * distancia / distancia_total,
+                km_por_litro=(
+                    distancia / (intervalo.litros * distancia / distancia_total)
                 ),
             )
-            for cpf, distance in sorted(distances.items())
+            for cpf, distancia in sorted(distancias.items())
         ]
